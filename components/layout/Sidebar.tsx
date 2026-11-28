@@ -10,7 +10,6 @@ import {
   PERMISSION_EMPLOYEE_FILES_MANAGE,
   PERMISSION_EMPLOYEE_MANAGE,
 } from "@/lib/rbac/permission-codes";
-import { PDF_SIGNER_URL } from "@/lib/pdf-signer";
 import { AdminNavGlyph, SidebarCollapseGlyph, SidebarSignOutGlyph } from "./admin-nav-glyphs";
 
 /** Optional permission: user needs this permission (or be super) to see the link. superOnly: only super user sees it. */
@@ -30,7 +29,7 @@ type NavEntry = { type: "link"; item: NavLink } | { type: "group"; key: string; 
 const navStructure: NavEntry[] = [
   { type: "link", item: { href: "/dashboard", label: "Dashboard" } },
   { type: "link", item: { href: "/mobile-app", label: "Mobile app" } },
-  { type: "link", item: { href: PDF_SIGNER_URL, label: "PDF Signer", external: true } },
+  { type: "link", item: { href: "/pdf-signer", label: "PDF Signer" } },
   { type: "link", item: { href: "/leave", label: "Leave" } },
   {
     type: "link",

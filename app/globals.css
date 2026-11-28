@@ -284,3 +284,129 @@ body {
     transform: none;
   }
 }
+
+/* PDF Signer guide */
+@keyframes pdf-sign-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pdf-sign-float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-0.6deg);
+  }
+  50% {
+    transform: translateY(-8px) rotate(0.4deg);
+  }
+}
+
+@keyframes pdf-sign-draw {
+  from {
+    stroke-dashoffset: 140;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes pdf-slide-progress {
+  from {
+    width: 0%;
+  }
+  to {
+    width: 100%;
+  }
+}
+
+@keyframes pdf-sign-meter {
+  0% {
+    width: 12%;
+  }
+  70% {
+    width: 100%;
+  }
+  100% {
+    width: 100%;
+  }
+}
+
+@keyframes pdf-sign-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.pdf-sign-sheet {
+  animation: pdf-sign-float 5.5s ease-in-out infinite;
+}
+
+.pdf-sign-stroke {
+  stroke-dasharray: 140;
+  stroke-dashoffset: 140;
+  animation: pdf-sign-draw 1.5s ease forwards;
+}
+
+.pdf-sign-meter-bar {
+  width: 12%;
+  animation: pdf-sign-meter 2.6s ease-in-out infinite;
+}
+
+.pdf-slide-bar {
+  width: 0%;
+  animation: pdf-slide-progress 6.4s linear forwards;
+}
+
+.pdf-scene-in {
+  animation: pdf-sign-rise 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pdf-sign-pop {
+  animation: pdf-sign-pop 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pdf-sign-stagger > * {
+  opacity: 0;
+  animation: pdf-sign-rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.pdf-sign-stagger > *:nth-child(1) { animation-delay: 0.04s; }
+.pdf-sign-stagger > *:nth-child(2) { animation-delay: 0.1s; }
+.pdf-sign-stagger > *:nth-child(3) { animation-delay: 0.16s; }
+.pdf-sign-stagger > *:nth-child(4) { animation-delay: 0.22s; }
+.pdf-sign-stagger > *:nth-child(5) { animation-delay: 0.28s; }
+.pdf-sign-stagger > *:nth-child(6) { animation-delay: 0.34s; }
+.pdf-sign-stagger > *:nth-child(7) { animation-delay: 0.4s; }
+.pdf-sign-stagger > *:nth-child(8) { animation-delay: 0.46s; }
+.pdf-sign-stagger > *:nth-child(9) { animation-delay: 0.52s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pdf-sign-sheet,
+  .pdf-sign-stroke,
+  .pdf-sign-meter-bar,
+  .pdf-slide-bar,
+  .pdf-scene-in,
+  .pdf-sign-pop,
+  .pdf-sign-stagger > * {
+    animation: none;
+    opacity: 1;
+    transform: none;
+    stroke-dashoffset: 0;
+  }
+
+  .pdf-sign-meter-bar,
+  .pdf-slide-bar {
+    width: 100%;
+  }
+}
