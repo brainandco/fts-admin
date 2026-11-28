@@ -10,6 +10,7 @@ import {
   PERMISSION_EMPLOYEE_FILES_MANAGE,
   PERMISSION_EMPLOYEE_MANAGE,
 } from "@/lib/rbac/permission-codes";
+import { PDF_SIGNER_URL } from "@/lib/pdf-signer";
 import { AdminNavGlyph, SidebarCollapseGlyph, SidebarSignOutGlyph } from "./admin-nav-glyphs";
 
 /** Optional permission: user needs this permission (or be super) to see the link. superOnly: only super user sees it. */
@@ -20,6 +21,8 @@ type NavLink = {
   permission?: string;
   /** If set, visible when super or when the user has any of these permissions. */
   permissionAnyOf?: string[];
+  /** Opens outside the admin portal. */
+  external?: boolean;
 };
 type NavGroup = { label: string; superOnly?: boolean; children: NavLink[] };
 type NavEntry = { type: "link"; item: NavLink } | { type: "group"; key: string; group: NavGroup };
@@ -27,6 +30,7 @@ type NavEntry = { type: "link"; item: NavLink } | { type: "group"; key: string; 
 const navStructure: NavEntry[] = [
   { type: "link", item: { href: "/dashboard", label: "Dashboard" } },
   { type: "link", item: { href: "/mobile-app", label: "Mobile app" } },
+  { type: "link", item: { href: PDF_SIGNER_URL, label: "PDF Signer", external: true } },
   { type: "link", item: { href: "/leave", label: "Leave" } },
   {
     type: "link",
@@ -319,26 +323,47 @@ export function Sidebar({
       <nav className="fts-nav-scrollbar min-h-0 flex-1 overflow-y-auto px-2 py-3">
         {navFiltered.map((entry, idx) => {
           if (entry.type === "link") {
-            const active = linkActive(entry.item.href);
-            if (rail) {
+            const active = entry.item.external ? false : linkActive(entry.item.href);
+            const itemClass = rail
+              ? `mb-0.5 flex justify-center rounded-lg p-2.5 transition-all duration-200 max-lg:mb-0.5 max-lg:block max-lg:px-3 max-lg:py-2.5 max-lg:text-left max-lg:text-sm lg:mx-auto lg:w-10 ${
+                  active
+                    ? "bg-teal-600 text-white shadow-md shadow-teal-900/25 max-lg:font-medium"
+                    : "text-slate-300 hover:bg-white/10 hover:text-white"
+                }`
+              : `mb-0.5 flex items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-sm transition-all duration-200 ${
+                  active
+                    ? "bg-teal-600 font-medium text-white shadow-md shadow-teal-900/25"
+                    : "text-slate-300 hover:bg-white/10 hover:text-white"
+                }`;
+            const label = (
+              <>
+                {rail ? (
+                  <span className="hidden lg:contents">
+                    <AdminNavGlyph href={entry.item.href} className={active ? "text-white" : "text-slate-200"} />
+                  </span>
+                ) : null}
+                <span className={rail ? "lg:hidden" : ""}>{entry.item.label}</span>
+                {entry.item.external && !rail ? (
+                  <svg viewBox="0 0 24 24" aria-hidden className="h-3.5 w-3.5 shrink-0 opacity-70" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M7 17 17 7M9 7h8v8" />
+                  </svg>
+                ) : null}
+              </>
+            );
+            if (entry.item.external) {
               return (
-                <div key={entry.item.href} className={idx > 0 ? "max-lg:mt-0 lg:mt-1" : ""}>
-                  <Link
-                    href={entry.item.href}
-                    onClick={handleNav}
-                    title={entry.item.label}
-                    className={`mb-0.5 flex justify-center rounded-lg p-2.5 transition-all duration-200 max-lg:mb-0.5 max-lg:block max-lg:px-3 max-lg:py-2.5 max-lg:text-left max-lg:text-sm lg:mx-auto lg:w-10 ${
-                      active
-                        ? "bg-teal-600 text-white shadow-md shadow-teal-900/25 max-lg:font-medium"
-                        : "text-slate-300 hover:bg-white/10 hover:text-white"
-                    }`}
-                  >
-                    <span className="hidden lg:contents">
-                      <AdminNavGlyph href={entry.item.href} className={active ? "text-white" : "text-slate-200"} />
-                    </span>
-                    <span className="lg:hidden">{entry.item.label}</span>
-                  </Link>
-                </div>
+                <a
+                  key={entry.item.href}
+                  href={entry.item.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title={entry.item.label}
+                  onClick={handleNav}
+                  className={itemClass}
+                >
+                  {label}
+                  <span className="sr-only"> (opens in a new tab)</span>
+                </a>
               );
             }
             return (
@@ -346,13 +371,10 @@ export function Sidebar({
                 key={entry.item.href}
                 href={entry.item.href}
                 onClick={handleNav}
-                className={`mb-0.5 block rounded-lg px-3 py-2.5 text-sm transition-all duration-200 ${
-                  active
-                    ? "bg-teal-600 font-medium text-white shadow-md shadow-teal-900/25"
-                    : "text-slate-300 hover:bg-white/10 hover:text-white"
-                }`}
+                title={rail ? entry.item.label : undefined}
+                className={itemClass}
               >
-                {entry.item.label}
+                {label}
               </Link>
             );
           }

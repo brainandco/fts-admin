@@ -2,6 +2,7 @@ import { getDataClient } from "@/lib/supabase/server";
 import { countActiveAdminPortalUsers, getTotalFtsPeopleCount } from "@/lib/admin-portal-user-counts";
 import { can, getCurrentUserProfile } from "@/lib/rbac/permissions";
 import { MobileAppDownloadCard } from "@/components/mobile/MobileAppDownloadCard";
+import { PDF_SIGNER_URL } from "@/lib/pdf-signer";
 import Link from "next/link";
 
 async function safeCount(
@@ -189,6 +190,26 @@ export default async function DashboardPage() {
       </div>
 
       <MobileAppDownloadCard audience="admin" compact />
+
+      <section className="rounded-xl border border-teal-200/90 bg-teal-50/50 p-4 sm:p-5">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 max-w-xl">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-teal-800">Tools</p>
+            <h2 className="mt-1 text-base font-semibold tracking-tight text-slate-900">PDF Signer</h2>
+            <p className="mt-1 text-sm text-slate-600">
+              Sign a batch of PDFs with one signature, then download the signed files.
+            </p>
+          </div>
+          <a
+            href={PDF_SIGNER_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-11 items-center justify-center rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800"
+          >
+            Open PDF Signer
+          </a>
+        </div>
+      </section>
 
       {showCompanyDocuments ? (
         <section className="max-w-3xl rounded-xl border border-indigo-200/90 bg-indigo-50/40 p-4 sm:p-5">

@@ -14,6 +14,14 @@ export function AdminNavGlyph({ href, className }: { href: string; className?: s
           <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5Z" />
         </svg>
       );
+    case "https://pdfsigner.fts-ksa.com":
+      return (
+        <svg viewBox="0 0 24 24" aria-hidden {...p}>
+          <path d="M6 3.75h8.25L19.5 9v11.25A1.5 1.5 0 0 1 18 21.75H6A1.5 1.5 0 0 1 4.5 20.25V5.25A1.5 1.5 0 0 1 6 3.75Z" />
+          <path d="M14 3.75V9h5.25" />
+          <path d="M8 14.5c1.2-1.6 2.4-1.6 3.6 0s2.4 1.6 3.6 0" />
+        </svg>
+      );
     case "/mobile-app":
       return (
         <svg viewBox="0 0 24 24" aria-hidden {...p}>
