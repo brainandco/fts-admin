@@ -9,9 +9,8 @@ import {
   getWasabiPpReportsS3Client,
   isPpReportsBucketConfigured,
 } from "@/lib/wasabi/s3-client";
+import { singlePutPresignExpiresSec } from "@/lib/wasabi/s3-multipart-constants";
 import { NextResponse } from "next/server";
-
-const PRESIGN_EXPIRES_SEC = 3600;
 
 type Body = {
   relativePath?: string | null;
@@ -64,11 +63,12 @@ export async function POST(req: Request) {
       Key: storageKey,
       ContentType: contentType,
     });
-    const uploadUrl = await getSignedUrl(s3, cmd, { expiresIn: PRESIGN_EXPIRES_SEC });
+    const expiresIn = singlePutPresignExpiresSec(byteSize);
+    const uploadUrl = await getSignedUrl(s3, cmd, { expiresIn });
     return NextResponse.json({
       uploadUrl,
       storageKey,
-      expiresIn: PRESIGN_EXPIRES_SEC,
+      expiresIn,
       headers: { "Content-Type": contentType },
     });
   } catch (e) {

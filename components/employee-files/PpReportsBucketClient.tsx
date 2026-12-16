@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EMPLOYEE_UPLOAD_ALLOWED_EXTENSIONS_HELP } from "@/lib/employee-files/storage";
+import { adminPpReportsUploadFilesBatch } from "@/lib/employee-files/pp-reports-batch-upload";
 import { stickyActionsTdClass, stickyActionsThClassRight } from "@/components/ui/table-sticky-actions";
 import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS, totalPages as calcTotalPages } from "@/lib/ui/list-pagination";
 
@@ -33,6 +34,7 @@ export function PpReportsBucketClient({ configured }: { configured: boolean }) {
   const [newFolderName, setNewFolderName] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploadBusy, setUploadBusy] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<{ loaded: number; total: number; label: string } | null>(null);
 
   const [selectedZipPaths, setSelectedZipPaths] = useState<string[]>([]);
   const [zipBulkBusy, setZipBulkBusy] = useState(false);
@@ -221,39 +223,49 @@ export function PpReportsBucketClient({ configured }: { configured: boolean }) {
 
   async function uploadFiles(fl: FileList | null) {
     if (!fl?.length) return;
+    const files = Array.from(fl);
+    const totals = files.map((f) => f.size);
+    const loaded = files.map(() => 0);
+    const grandTotal = totals.reduce((a, b) => a + b, 0) || 1;
     setUploadBusy(true);
     setError("");
     setMsg("");
+    setUploadProgress({ loaded: 0, total: grandTotal, label: `0 / ${files.length} files` });
     try {
-      for (const file of Array.from(fl)) {
-        const pres = await fetch(`${API}/presign`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            relativePath: browsePath.trim() || null,
-            fileName: file.name,
-            contentType: file.type || "application/octet-stream",
-            byteSize: file.size,
-          }),
-        });
-        const pj = await pres.json().catch(() => ({}));
-        if (!pres.ok) throw new Error((pj as { message?: string }).message || "Presign failed");
-        const uploadUrl = (pj as { uploadUrl?: string }).uploadUrl;
-        const headers = (pj as { headers?: { "Content-Type"?: string } }).headers ?? {};
-        if (!uploadUrl) throw new Error("No upload URL");
-        const put = await fetch(uploadUrl, {
-          method: "PUT",
-          body: file,
-          headers: { "Content-Type": headers["Content-Type"] || file.type || "application/octet-stream" },
-        });
-        if (!put.ok) throw new Error(`Upload failed (${put.status})`);
+      const result = await adminPpReportsUploadFilesBatch(
+        files.map((file) => ({ file })),
+        {
+          defaultRelativePath: browsePath.trim() || undefined,
+          callbacks: {
+            onFileProgress: (index, fileLoaded, fileTotal) => {
+              loaded[index] = fileLoaded;
+              const sum = loaded.reduce((a, b) => a + b, 0);
+              setUploadProgress({
+                loaded: sum,
+                total: Math.max(grandTotal, fileTotal),
+                label: `${files[index]?.name ?? "file"}`,
+              });
+            },
+            onFileStatus: (index, status) => {
+              if (status === "done") loaded[index] = totals[index] ?? loaded[index] ?? 0;
+            },
+          },
+        }
+      );
+      if (result.failed.length) {
+        setError(result.failed.slice(0, 6).map((x) => `${x.name}: ${x.message}`).join(" · "));
       }
-      setMsg(`Uploaded ${fl.length} file(s).`);
-      await loadBrowse();
+      if (result.uploaded > 0) {
+        setMsg(`Uploaded ${result.uploaded} file(s).${result.failed.length ? ` ${result.failed.length} failed.` : ""}`);
+        await loadBrowse();
+      } else if (!result.failed.length) {
+        setMsg("No files uploaded.");
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Upload failed");
     } finally {
       setUploadBusy(false);
+      setUploadProgress(null);
       if (fileRef.current) fileRef.current.value = "";
     }
   }
@@ -364,6 +376,25 @@ export function PpReportsBucketClient({ configured }: { configured: boolean }) {
             Upload files here
           </button>
         </div>
+
+        {uploadProgress ? (
+          <div className="mt-3 rounded-lg border border-indigo-100 bg-indigo-50/70 px-3 py-2">
+            <div className="flex items-center justify-between text-xs text-indigo-950">
+              <span className="truncate pr-2">{uploadProgress.label}</span>
+              <span className="font-medium">
+                {Math.min(100, Math.round((100 * uploadProgress.loaded) / Math.max(1, uploadProgress.total)))}%
+              </span>
+            </div>
+            <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-indigo-100">
+              <div
+                className="h-full rounded-full bg-indigo-600 transition-[width]"
+                style={{
+                  width: `${Math.min(100, Math.max(0, (100 * uploadProgress.loaded) / Math.max(1, uploadProgress.total)))}%`,
+                }}
+              />
+            </div>
+          </div>
+        ) : null}
 
         {selectedZipPaths.length > 0 ? (
           <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-indigo-100 bg-indigo-50/80 px-3 py-2 text-xs text-indigo-950">

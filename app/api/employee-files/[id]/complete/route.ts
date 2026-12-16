@@ -1,8 +1,8 @@
-import { HeadObjectCommand } from "@aws-sdk/client-s3";
 import { getDataClient } from "@/lib/supabase/server";
 import { PERMISSION_EMPLOYEE_FILES_MANAGE } from "@/lib/rbac/permission-codes";
 import { can } from "@/lib/rbac/permissions";
 import { getWasabiEmployeeFilesBucket, getWasabiEmployeeFilesS3Client } from "@/lib/wasabi/s3-client";
+import { s3HeadObjectWithRetry } from "@/lib/wasabi/s3-multipart-server";
 import { NextResponse } from "next/server";
 
 /** POST — admin completes upload after PUT to presigned URL. */
@@ -33,7 +33,7 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
   const s3 = getWasabiEmployeeFilesS3Client();
   let size: number | null = null;
   try {
-    const head = await s3.send(new HeadObjectCommand({ Bucket: bucket, Key: row.storage_key }));
+    const head = await s3HeadObjectWithRetry(s3, bucket, row.storage_key);
     size = typeof head.ContentLength === "number" ? head.ContentLength : null;
   } catch {
     await supabase.from("employee_personal_files").update({ upload_status: "failed" }).eq("id", id);

@@ -17,6 +17,8 @@ export function getWasabiS3Client(): S3Client {
     endpoint,
     credentials: { accessKeyId, secretAccessKey },
     forcePathStyle: true,
+    requestChecksumCalculation: "WHEN_REQUIRED",
+    responseChecksumValidation: "WHEN_REQUIRED",
   });
 }
 
@@ -69,6 +71,8 @@ export function getWasabiEmployeeFilesS3Client(): S3Client {
     endpoint,
     credentials: { accessKeyId, secretAccessKey },
     forcePathStyle: true,
+    requestChecksumCalculation: "WHEN_REQUIRED",
+    responseChecksumValidation: "WHEN_REQUIRED",
   });
   return cachedEmployeeFilesS3;
 }
@@ -144,6 +148,8 @@ export function getWasabiPpReportsS3Client(): S3Client {
         endpoint,
         credentials: { accessKeyId, secretAccessKey },
         forcePathStyle: true,
+        requestChecksumCalculation: "WHEN_REQUIRED",
+        responseChecksumValidation: "WHEN_REQUIRED",
       });
     }
     return cachedPpReportsDedicatedS3;

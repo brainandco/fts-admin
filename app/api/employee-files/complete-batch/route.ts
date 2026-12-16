@@ -1,15 +1,17 @@
-import { HeadObjectCommand } from "@aws-sdk/client-s3";
 import { getDataClient } from "@/lib/supabase/server";
 import { runPool } from "@/lib/employee-files/concurrency-pool";
 import { PERMISSION_EMPLOYEE_FILES_MANAGE } from "@/lib/rbac/permission-codes";
 import { can } from "@/lib/rbac/permissions";
 import { getWasabiEmployeeFilesBucket, getWasabiEmployeeFilesS3Client } from "@/lib/wasabi/s3-client";
+import { s3HeadObjectWithRetry } from "@/lib/wasabi/s3-multipart-server";
 import { NextResponse } from "next/server";
 
 const MAX_IDS = 100;
 const HEAD_CONCURRENCY = 12;
 
 type Body = { ids?: string[] };
+
+export const maxDuration = 120;
 
 export async function POST(req: Request) {
   if (!(await can(PERMISSION_EMPLOYEE_FILES_MANAGE))) {
@@ -52,7 +54,7 @@ export async function POST(req: Request) {
 
   const headResults = await runPool(pending, HEAD_CONCURRENCY, async (row) => {
     try {
-      const head = await s3.send(new HeadObjectCommand({ Bucket: bucket, Key: row.storage_key }));
+      const head = await s3HeadObjectWithRetry(s3, bucket, row.storage_key);
       const size = typeof head.ContentLength === "number" ? head.ContentLength : null;
       return { kind: "ok" as const, id: row.id as string, byte_size: size };
     } catch {
