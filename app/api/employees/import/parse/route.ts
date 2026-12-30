@@ -10,6 +10,7 @@ import {
 import { normalizeOnboardingDate } from "@/lib/employees/onboarding-date-import";
 import { formatEmployeeRoleDisplay, parseImportRoleToken } from "@/lib/employees/employee-role-options";
 import { DRIVER_RIGGER_ROLE } from "@/lib/employees/driver-iqama";
+import { isEmployeeIqamaOptional } from "@/lib/employees/employee-role-options";
 import { normalizeHeaderDefault, parseImportFile } from "@/lib/import/spreadsheet";
 
 export async function POST(req: Request) {
@@ -122,7 +123,7 @@ export async function POST(req: Request) {
     if (!country) errors.push("Country required");
     if (!email && !isDriverRigger) errors.push("Email required (optional only for Driver/Rigger)");
     if (!phone) errors.push("Phone required");
-    if (!iqama_number) errors.push("Iqama number required");
+    if (!iqama_number && !isEmployeeIqamaOptional(roles[0])) errors.push("Iqama number required");
 
     const roles_display =
       roles.length > 0 ? formatEmployeeRoleDisplay(roles[0], role_custom) : "—";

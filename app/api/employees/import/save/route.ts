@@ -3,7 +3,7 @@ import { can } from "@/lib/rbac/permissions";
 import { getDataClient } from "@/lib/supabase/server";
 import { auditLog } from "@/lib/audit/log";
 import { normalizeOnboardingDate } from "@/lib/employees/onboarding-date-import";
-import { normalizeEmployeeRolePayload } from "@/lib/employees/employee-role-options";
+import { isEmployeeIqamaOptional, normalizeEmployeeRolePayload } from "@/lib/employees/employee-role-options";
 import { isCsvDuplicateSignificantValue, loadEmployeeIdentitySets } from "@/lib/data-uniqueness";
 import { DRIVER_RIGGER_ROLE, driverPortalEmail } from "@/lib/employees/driver-iqama";
 
@@ -74,8 +74,12 @@ export async function POST(req: Request) {
       onboarding_date = n.value;
     }
 
-    if (!full_name || !country || !phone || !iqama_number) {
+    if (!full_name || !country || !phone) {
       errors.push({ row: csvRow, message: "Missing required fields" });
+      continue;
+    }
+    if (!iqama_number && !isEmployeeIqamaOptional(roleNorm.role)) {
+      errors.push({ row: csvRow, message: "Iqama number is required for this role" });
       continue;
     }
     const isDriverRigger = roleNorm.role === DRIVER_RIGGER_ROLE;
@@ -93,7 +97,7 @@ export async function POST(req: Request) {
         country,
         email: resolvedEmail,
         phone,
-        iqama_number,
+        iqama_number: iqama_number || "",
         region_id: null,
         project_id: null,
         project_name_other: null,

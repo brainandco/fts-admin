@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { can } from "@/lib/rbac/permissions";
 import { auditLog } from "@/lib/audit/log";
 import { deleteEmployeeById } from "@/lib/employees/delete-employee-internal";
-import { normalizeEmployeeRolePayload } from "@/lib/employees/employee-role-options";
+import { isEmployeeIqamaOptional, normalizeEmployeeRolePayload } from "@/lib/employees/employee-role-options";
 import { employeeIdentityConflict } from "@/lib/data-uniqueness";
 import { DRIVER_RIGGER_ROLE, driverPortalEmail } from "@/lib/employees/driver-iqama";
 import { ensureDriverRiggerIqamaLogin } from "@/lib/employees/ensure-driver-iqama-login";
@@ -52,10 +52,13 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   }
 
   const isDriverRigger = nextRole === DRIVER_RIGGER_ROLE;
+  const iqamaOptional = isEmployeeIqamaOptional(nextRole);
   const final = { ...old, ...updates } as Record<string, unknown>;
   const required = isDriverRigger
     ? ["full_name", "country", "phone", "iqama_number", "onboarding_date"]
-    : ["full_name", "country", "email", "phone", "iqama_number", "onboarding_date"];
+    : iqamaOptional
+      ? ["full_name", "country", "email", "phone", "onboarding_date"]
+      : ["full_name", "country", "email", "phone", "iqama_number", "onboarding_date"];
   for (const key of required) {
     const v = final[key];
     if (v === undefined || v === null || String(v).trim() === "") {

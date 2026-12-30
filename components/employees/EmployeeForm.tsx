@@ -8,6 +8,7 @@ import { FormActions, FormCard, FormCardSection, FormSection } from "@/component
 import {
   EMPLOYEE_ROLE_GROUPS,
   EMPLOYEE_ROLE_OTHER,
+  REPORTING_TEAM_ROLE,
 } from "@/lib/employees/employee-role-options";
 import { DRIVER_RIGGER_ROLE } from "@/lib/employees/driver-iqama";
 
@@ -69,6 +70,7 @@ export function EmployeeForm({
     name: string;
   } | null>(null);
   const isDriverRigger = roles[0] === DRIVER_RIGGER_ROLE;
+  const isReportingTeam = roles[0] === REPORTING_TEAM_ROLE;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -78,7 +80,7 @@ export function EmployeeForm({
       { val: country.trim(), name: "Country" },
       ...(!isDriverRigger ? [{ val: email.trim(), name: "Email" }] : []),
       { val: phone.trim(), name: "Phone number" },
-      { val: iqamaNumber.trim(), name: "Iqama number" },
+      ...(!isReportingTeam ? [{ val: iqamaNumber.trim(), name: "Iqama number" }] : []),
       { val: onboardingDate.trim(), name: "Onboarding date" },
     ];
     const missing = required.find((r) => !r.val);
@@ -100,7 +102,7 @@ export function EmployeeForm({
         country: country.trim(),
         email: email.trim(),
         phone: phone.trim(),
-        iqama_number: iqamaNumber.trim(),
+        iqama_number: iqamaNumber.trim() || "",
         roles,
         role_custom: roles[0] === EMPLOYEE_ROLE_OTHER ? otherRoleText.trim() : undefined,
         onboarding_date: onboardingDate.trim() || null,
@@ -282,9 +284,20 @@ export function EmployeeForm({
           </div>
           <div>
             <label className="mb-1 block text-sm font-medium text-zinc-700">
-              Iqama number <span className="text-red-600">*</span>
+              Iqama number{" "}
+              {isReportingTeam ? (
+                <span className="font-normal text-zinc-500">(optional)</span>
+              ) : (
+                <span className="text-red-600">*</span>
+              )}
             </label>
-            <input value={iqamaNumber} onChange={(e) => setIqamaNumber(e.target.value)} required className={fieldClass} />
+            <input
+              value={iqamaNumber}
+              onChange={(e) => setIqamaNumber(e.target.value)}
+              required={!isReportingTeam}
+              placeholder={isReportingTeam ? "Leave blank — Reporting Team is based in Pakistan" : ""}
+              className={fieldClass}
+            />
           </div>
               </div>
             </FormSection>

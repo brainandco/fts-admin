@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 import { can } from "@/lib/rbac/permissions";
 import { auditLog } from "@/lib/audit/log";
 import { randomPassword, sendEmployeeCredentials } from "@/lib/email/send-employee-credentials";
-import { normalizeEmployeeRolePayload } from "@/lib/employees/employee-role-options";
+import { isEmployeeIqamaOptional, normalizeEmployeeRolePayload } from "@/lib/employees/employee-role-options";
 import { employeeIdentityConflict } from "@/lib/data-uniqueness";
 import { markUsersProfileEmployeePortalOnly } from "@/lib/users/mark-employee-portal-profile";
 import { recordPortalCredentialsEmailSent } from "@/lib/employees/record-portal-credentials-email";
@@ -26,12 +26,14 @@ export async function POST(req: Request) {
   if (!full_name) return NextResponse.json({ message: "Full name is required" }, { status: 400 });
   if (!country) return NextResponse.json({ message: "Country is required" }, { status: 400 });
   if (!phone) return NextResponse.json({ message: "Phone number is required" }, { status: 400 });
-  if (!iqama_number) return NextResponse.json({ message: "Iqama number is required" }, { status: 400 });
   const roleNorm = normalizeEmployeeRolePayload({
     roles: input.roles,
     role_custom: input.role_custom,
   });
   if (!roleNorm.ok) return NextResponse.json({ message: roleNorm.message }, { status: 400 });
+  if (!isEmployeeIqamaOptional(roleNorm.role) && !iqama_number) {
+    return NextResponse.json({ message: "Iqama number is required" }, { status: 400 });
+  }
 
   const isDriverRigger = roleNorm.role === DRIVER_RIGGER_ROLE;
   if (!isDriverRigger && !emailRaw) {
@@ -53,7 +55,7 @@ export async function POST(req: Request) {
   const identityClash = await employeeIdentityConflict(supabase, {
     email,
     passport_number,
-    iqama_number,
+    iqama_number: iqama_number || "",
   });
   if (identityClash) return NextResponse.json({ message: identityClash }, { status: 400 });
 
@@ -63,7 +65,7 @@ export async function POST(req: Request) {
     country,
     email,
     phone,
-    iqama_number,
+    iqama_number: iqama_number || "",
     region_id: null,
     project_id: null,
     project_name_other: null,

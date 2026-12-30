@@ -4,6 +4,13 @@
  */
 export const EMPLOYEE_ROLE_OTHER = "Other" as const;
 
+/** Pakistan-based reporting staff — no Saudi Iqama. */
+export const REPORTING_TEAM_ROLE = "Reporting Team" as const;
+
+export function isEmployeeIqamaOptional(role: string | undefined | null): boolean {
+  return role === REPORTING_TEAM_ROLE;
+}
+
 export const ALLOWED_EMPLOYEE_ROLE_VALUES = [
   "DT",
   "Junior DT",
