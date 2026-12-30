@@ -63,12 +63,6 @@ export default async function EmployeesPage({
     ? `full_name.ilike.%${q}%,email.ilike.%${q}%,phone.ilike.%${q}%,iqama_number.ilike.%${q}%,passport_number.ilike.%${q}%`
     : null;
 
-  const countFilteredQuery = (() => {
-    let qy = supabase.from("employees").select("id", { count: "exact", head: true });
-    if (searchOr) qy = qy.or(searchOr);
-    return qy;
-  })();
-
   const [
     { count: totalEmployees },
     { count: activeEmployees },
@@ -80,10 +74,12 @@ export default async function EmployeesPage({
     supabase.from("employees").select("id", { count: "exact", head: true }).eq("status", "ACTIVE"),
     supabase.from("employee_roles").select("employee_id", { count: "exact", head: true }),
     supabase.from("vehicle_assignments").select("employee_id", { count: "exact", head: true }),
-    countFilteredQuery,
+    searchOr
+      ? supabase.from("employees").select("id", { count: "exact", head: true }).or(searchOr)
+      : Promise.resolve({ count: null as number | null }),
   ]);
 
-  const totalFiltered = filteredCount ?? 0;
+  const totalFiltered = searchOr ? (filteredCount ?? 0) : (totalEmployees ?? 0);
   const page = clampPage(pagination.page, totalFiltered, pagination.pageSize);
   const from = (page - 1) * pagination.pageSize;
   const to = from + pagination.pageSize - 1;

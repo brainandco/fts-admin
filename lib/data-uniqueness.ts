@@ -304,25 +304,23 @@ export async function employeeIdentityConflict(
   const passportSignificant = isCsvDuplicateSignificantValue(passport);
   const iqamaSignificant = isCsvDuplicateSignificantValue(iqama);
 
-  let from = 0;
-  const page = 500;
-  for (;;) {
-    const { data, error } = await supabase
+  const isOther = (id: string | undefined) => !!id && id !== excludeEmployeeId;
+
+  if (email) {
+    const { data } = await supabase.from("employees").select("id").eq("email", email).maybeSingle();
+    if (isOther(data?.id)) return "An employee with this email already exists.";
+  }
+  if (passportSignificant) {
+    const { data } = await supabase
       .from("employees")
-      .select("id, email, passport_number, iqama_number")
-      .range(from, from + page - 1);
-    if (error || !data?.length) break;
-    for (const r of data) {
-      if (excludeEmployeeId && r.id === excludeEmployeeId) continue;
-      const re = typeof r.email === "string" ? r.email.trim().toLowerCase() : "";
-      if (email && re === email) return "An employee with this email already exists.";
-      const rp = typeof r.passport_number === "string" ? r.passport_number.trim() : "";
-      if (passportSignificant && rp === passport) return "An employee with this passport number already exists.";
-      const rq = typeof r.iqama_number === "string" ? r.iqama_number.trim() : "";
-      if (iqamaSignificant && rq === iqama) return "An employee with this Iqama number already exists.";
-    }
-    if (data.length < page) break;
-    from += page;
+      .select("id")
+      .eq("passport_number", passport)
+      .maybeSingle();
+    if (isOther(data?.id)) return "An employee with this passport number already exists.";
+  }
+  if (iqamaSignificant) {
+    const { data } = await supabase.from("employees").select("id").eq("iqama_number", iqama).maybeSingle();
+    if (isOther(data?.id)) return "An employee with this Iqama number already exists.";
   }
   return null;
 }

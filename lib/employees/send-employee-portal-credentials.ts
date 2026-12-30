@@ -1,6 +1,7 @@
 import { getDataClient } from "@/lib/supabase/server";
 import { createServerSupabaseAdmin } from "@/lib/supabase/admin";
 import { normalizeEmployeeEmail } from "@/lib/auth/employee-email";
+import { findAuthUserIdByEmail } from "@/lib/auth/find-auth-user-id-by-email";
 import { randomPassword, sendEmployeeCredentials } from "@/lib/email/send-employee-credentials";
 import { DRIVER_RIGGER_ROLE } from "@/lib/employees/driver-iqama";
 import { ensureDriverRiggerIqamaLogin } from "@/lib/employees/ensure-driver-iqama-login";
@@ -70,13 +71,10 @@ export async function sendEmployeePortalCredentials(employeeId: string): Promise
     if (rawEmail !== email) {
       await admin.from("employees").update({ email }).eq("id", employeeId);
     }
-    const { data: list } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
-    const existingUser = list?.users?.find((u) => u.email?.toLowerCase() === email);
+    let portalUserId: string | null = await findAuthUserIdByEmail(admin, email);
 
-    let portalUserId: string | null = null;
-    if (existingUser) {
-      portalUserId = existingUser.id;
-      await admin.auth.admin.updateUserById(existingUser.id, { password });
+    if (portalUserId) {
+      await admin.auth.admin.updateUserById(portalUserId, { password });
     } else {
       const { data: created, error: createErr } = await admin.auth.admin.createUser({
         email,

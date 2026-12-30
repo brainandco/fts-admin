@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
+import { FormSavingOverlay } from "@/components/ui/FormSavingOverlay";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
@@ -39,6 +40,7 @@ export function EmployeeForm({
   canDeleteEmployee?: boolean;
 }) {
   const router = useRouter();
+  const [isNavigating, startTransition] = useTransition();
   const [fullName, setFullName] = useState(existing?.full_name ?? "");
   const [passportNumber, setPassportNumber] = useState(existing?.passport_number ?? "");
   const [country, setCountry] = useState(existing?.country ?? "");
@@ -71,6 +73,7 @@ export function EmployeeForm({
   } | null>(null);
   const isDriverRigger = roles[0] === DRIVER_RIGGER_ROLE;
   const isReportingTeam = roles[0] === REPORTING_TEAM_ROLE;
+  const busy = saving || isNavigating;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -111,13 +114,18 @@ export function EmployeeForm({
       }),
     });
     const data = await res.json().catch(() => ({}));
-    setSaving(false);
     if (!res.ok) {
+      setSaving(false);
       setError(data.message || "Failed to save");
       return;
     }
     setError("");
-    if (!existing && data.credentialsSent === false && typeof data.credentialsError === "string") {
+    if (
+      !existing &&
+      !data.credentialsEmailPending &&
+      data.credentialsSent === false &&
+      typeof data.credentialsError === "string"
+    ) {
       setError(
         `Employee created, but credentials email failed: ${data.credentialsError}` +
           (typeof data.temporaryPassword === "string" && data.temporaryPassword
@@ -126,6 +134,7 @@ export function EmployeeForm({
       );
     }
     if (typeof data.temporaryPassword === "string" && data.temporaryPassword && (data.shareManually === true || isDriverRigger)) {
+      setSaving(false);
       setCreatedLogin({
         employeeId: typeof data.id === "string" ? data.id : existing?.id,
         password: data.temporaryPassword,
@@ -135,18 +144,20 @@ export function EmployeeForm({
       });
       return;
     }
-    if (existing) {
-      router.push(`/employees/${existing.id}`);
-      router.refresh();
-      return;
-    }
     if (data.credentialsSent === false && typeof data.temporaryPassword === "string" && data.temporaryPassword) {
-      // Stay on form so admin can copy the temporary password from the error banner.
+      setSaving(false);
       router.refresh();
       return;
     }
-    router.push(typeof data.id === "string" ? `/employees/${data.id}` : "/employees");
-    router.refresh();
+    const destination = existing
+      ? `/employees/${existing.id}`
+      : typeof data.id === "string"
+        ? `/employees/${data.id}`
+        : "/employees";
+    startTransition(() => {
+      router.push(destination);
+      router.refresh();
+    });
   }
 
   async function remove() {
@@ -219,6 +230,18 @@ export function EmployeeForm({
 
   return (
     <>
+      {busy ? (
+        <FormSavingOverlay
+          message={existing ? "Updating employee…" : "Creating employee…"}
+          detail={
+            !existing && !isDriverRigger
+              ? "Saving record and portal login. Opening the list next."
+              : !existing
+                ? "Preparing portal login details."
+                : undefined
+          }
+        />
+      ) : null}
       <form onSubmit={submit} className="max-w-4xl">
         <FormCard>
           <FormCardSection>
@@ -412,8 +435,8 @@ export function EmployeeForm({
         )}
 
         <FormActions>
-          <button type="submit" disabled={saving} className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800 disabled:opacity-50">
-            {saving ? "Saving..." : existing ? "Update" : "Create"}
+          <button type="submit" disabled={busy} className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800 disabled:opacity-50">
+            {busy ? "Saving..." : existing ? "Update" : "Create"}
           </button>
           {existing && canDeleteEmployee && (
             <button

@@ -1,6 +1,8 @@
 import { getDataClient } from "@/lib/supabase/server";
 import { createServerSupabaseAdmin } from "@/lib/supabase/admin";
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
+import { findAuthUserIdByEmail } from "@/lib/auth/find-auth-user-id-by-email";
+import { normalizeEmployeeEmail } from "@/lib/auth/employee-email";
 import { can } from "@/lib/rbac/permissions";
 import { auditLog } from "@/lib/audit/log";
 import { randomPassword, sendEmployeeCredentials } from "@/lib/email/send-employee-credentials";
@@ -42,7 +44,7 @@ export async function POST(req: Request) {
   if (isDriverRigger && normalizeIqama(iqama_number).length < 8) {
     return NextResponse.json({ message: "Driver/Rigger needs a valid Iqama number for portal login" }, { status: 400 });
   }
-  const email = isDriverRigger ? driverPortalEmail(iqama_number, emailRaw) : emailRaw;
+  const email = isDriverRigger ? driverPortalEmail(iqama_number, emailRaw) : normalizeEmployeeEmail(emailRaw);
 
   const onboarding_date = typeof input.onboarding_date === "string" ? input.onboarding_date.trim() || null : null;
   if (!onboarding_date) return NextResponse.json({ message: "Onboarding date is required" }, { status: 400 });
@@ -83,6 +85,7 @@ export async function POST(req: Request) {
   });
 
   let credentialsSent = false;
+  let credentialsEmailPending = false;
   let credentialsError: string | undefined;
   let password: string | undefined;
   let iqamaLogin: string | undefined;
@@ -113,25 +116,44 @@ export async function POST(req: Request) {
           await auditLog({ actionType: "create", entityType: "employee", entityId: data.id, newValue: payload, description: "Employee created" });
           return NextResponse.json({ message: `Employee created but auth failed: ${authError.message}` }, { status: 400 });
         }
-        const { data: list } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
-        const existingUser = list?.users?.find((u) => u.email?.toLowerCase() === email.toLowerCase());
-        if (existingUser) {
-          portalUserId = existingUser.id;
-          await admin.auth.admin.updateUserById(existingUser.id, { password });
+        const existingId = await findAuthUserIdByEmail(admin, email);
+        if (existingId) {
+          portalUserId = existingId;
+          await admin.auth.admin.updateUserById(existingId, { password });
         }
       }
-      await markUsersProfileEmployeePortalOnly(supabase, portalUserId);
-      await admin.from("employees").update({ must_change_password: true }).eq("id", data.id);
       if (portalUserId) {
-        await admin.from("users_profile").update({ must_change_password: true }).eq("id", portalUserId);
+        await admin.from("users_profile").upsert(
+          {
+            id: portalUserId,
+            email,
+            full_name: full_name || null,
+            status: "ACTIVE",
+            employee_portal_only: true,
+            must_change_password: true,
+          },
+          { onConflict: "id" }
+        );
+      } else {
+        await markUsersProfileEmployeePortalOnly(supabase, portalUserId);
       }
-      const sendResult = await sendEmployeeCredentials(email, full_name, password, { kind: "create" });
-      credentialsSent = sendResult.sent;
-      if (!sendResult.sent) credentialsError = sendResult.error ?? "Email could not be sent";
-      else await recordPortalCredentialsEmailSent(data.id, "employee_create");
+      await admin.from("employees").update({ must_change_password: true }).eq("id", data.id);
+
+      const employeeId = data.id;
+      const mailPassword = password;
+      credentialsEmailPending = true;
+      after(async () => {
+        try {
+          const sendResult = await sendEmployeeCredentials(email, full_name, mailPassword, { kind: "create" });
+          if (sendResult.sent) await recordPortalCredentialsEmailSent(employeeId, "employee_create");
+          else console.error("Employee credentials email failed:", sendResult.error);
+        } catch (e) {
+          console.error("Employee credentials send error:", e);
+        }
+      });
     }
   } catch (e) {
-    console.error("Employee credentials send error:", e);
+    console.error("Employee portal provisioning error:", e);
     credentialsError = e instanceof Error ? e.message : "Unknown error";
   }
 
@@ -139,6 +161,7 @@ export async function POST(req: Request) {
   return NextResponse.json({
     ...data,
     credentialsSent,
+    credentialsEmailPending,
     credentialsError,
     ...(isDriverRigger
       ? {
